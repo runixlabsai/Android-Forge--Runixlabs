@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated operator profile stored per owner for multi-device sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "email": { "type": "string", "description": "Verified operator email address." },
+        "displayName": { "type": "string", "description": "Operator display name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when last updated." }
+      },
+      "required": ["ownerId", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "GovernancePolicy": {
+      "title": "GovernancePolicy",
+      "description": "Synced AI governance policy thresholds and safety gates for the operator's fleet.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "maxThermalC": { "type": "number" },
+        "minBatteryPercent": { "type": "number" },
+        "enforceIdempotency": { "type": "boolean" },
+        "requireApprovalForMutating": { "type": "boolean" },
+        "allowAutonomousJobEnqueue": { "type": "boolean" },
+        "memoryAutoCapture": { "type": "boolean" },
+        "maxContextMemories": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "maxThermalC",
+        "minBatteryPercent",
+        "enforceIdempotency",
+        "requireApprovalForMutating",
+        "allowAutonomousJobEnqueue",
+        "memoryAutoCapture",
+        "maxContextMemories",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemoryEntry": {
+      "title": "MemoryEntry",
+      "description": "Persistent AI memory item synced across operator devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["calibration", "troubleshooting", "governance", "incident", "preference", "hardware_baseline"]
+        },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "nodeId": { "type": ["string", "null"] },
+        "pinned": { "type": "boolean" },
+        "confidence": { "type": ["number", "null"] },
+        "source": {
+          "type": "string",
+          "enum": ["manual", "ai_governance", "ai_calibration", "ai_troubleshooting", "guidance_bot", "mcp", "system"]
+        },
+        "expiresAt": { "type": ["string", "null"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "title",
+        "content",
+        "tags",
+        "nodeId",
+        "pinned",
+        "confidence",
+        "source",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FleetNode": {
+      "title": "FleetNode",
+      "description": "Synced fleet node metadata and latest telemetry snapshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "platform": { "type": "string", "enum": ["termux_arm64", "android_adb", "ubuntu_x86_64", "other"] },
+        "arch": { "type": "string" },
+        "batteryPercent": { "type": ["number", "null"] },
+        "thermalC": { "type": ["number", "null"] },
+        "wakeLock": { "type": ["boolean", "null"] },
+        "tailscaleIp": { "type": ["string", "null"] },
+        "tailscaleHostname": { "type": ["string", "null"] },
+        "tailnetOnline": { "type": ["boolean", "null"] },
+        "lastSource": { "type": "string" },
+        "lastSeen": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "platform",
+        "arch",
+        "batteryPercent",
+        "thermalC",
+        "wakeLock",
+        "tailscaleIp",
+        "tailscaleHostname",
+        "tailnetOnline",
+        "lastSource",
+        "lastSeen",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private operator profile isolated strictly to userId."
+    },
+    "users/{userId}/settings/governance": {
+      "schema": { "$ref": "#/entities/GovernancePolicy" },
+      "description": "Synced AI governance policy for userId."
+    },
+    "users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryEntry" },
+      "description": "Synced AI memory vault documents owned by userId."
+    },
+    "users/{userId}/nodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/FleetNode" },
+      "description": "Synced fleet node metadata owned by userId."
+    }
+  }
+}

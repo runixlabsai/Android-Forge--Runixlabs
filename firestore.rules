@@ -1,0 +1,315 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny catch-all (fail closed)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core authorization & validation helpers
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isVerified() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isNullableNumberInRange(val, minVal, maxVal) {
+      return val == null || (val is number && val >= minVal && val <= maxVal);
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGovernance(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'maxThermalC',
+          'minBatteryPercent',
+          'enforceIdempotency',
+          'requireApprovalForMutating',
+          'allowAutonomousJobEnqueue',
+          'memoryAutoCapture',
+          'maxContextMemories',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'maxThermalC',
+          'minBatteryPercent',
+          'enforceIdempotency',
+          'requireApprovalForMutating',
+          'allowAutonomousJobEnqueue',
+          'memoryAutoCapture',
+          'maxContextMemories',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.maxThermalC is number && data.maxThermalC >= 20 && data.maxThermalC <= 95
+        && data.minBatteryPercent is number && data.minBatteryPercent >= 1 && data.minBatteryPercent <= 90
+        && data.enforceIdempotency is bool
+        && data.requireApprovalForMutating is bool
+        && data.allowAutonomousJobEnqueue is bool
+        && data.memoryAutoCapture is bool
+        && data.maxContextMemories is number && data.maxContextMemories >= 1 && data.maxContextMemories <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemoryCategory(cat) {
+      return cat in ['calibration', 'troubleshooting', 'governance', 'incident', 'preference', 'hardware_baseline'];
+    }
+
+    function isValidMemorySource(src) {
+      return src in ['manual', 'ai_governance', 'ai_calibration', 'ai_troubleshooting', 'guidance_bot', 'mcp', 'system'];
+    }
+
+    function isValidTagsList(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 40));
+    }
+
+    function isValidMemory(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'category',
+          'title',
+          'content',
+          'tags',
+          'nodeId',
+          'pinned',
+          'confidence',
+          'source',
+          'expiresAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'category',
+          'title',
+          'content',
+          'tags',
+          'nodeId',
+          'pinned',
+          'confidence',
+          'source',
+          'expiresAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidMemoryCategory(data.category)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 8000
+        && isValidTagsList(data.tags)
+        && isNullableString(data.nodeId, 128)
+        && data.pinned is bool
+        && isNullableNumberInRange(data.confidence, 0, 1)
+        && isValidMemorySource(data.source)
+        && isNullableString(data.expiresAt, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNode(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'platform',
+          'arch',
+          'batteryPercent',
+          'thermalC',
+          'wakeLock',
+          'tailscaleIp',
+          'tailscaleHostname',
+          'tailnetOnline',
+          'lastSource',
+          'lastSeen',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'platform',
+          'arch',
+          'batteryPercent',
+          'thermalC',
+          'wakeLock',
+          'tailscaleIp',
+          'tailscaleHostname',
+          'tailnetOnline',
+          'lastSource',
+          'lastSeen',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 128
+        && data.platform in ['termux_arm64', 'android_adb', 'ubuntu_x86_64', 'other']
+        && data.arch is string && data.arch.size() >= 1 && data.arch.size() <= 64
+        && isNullableNumberInRange(data.batteryPercent, 0, 100)
+        && isNullableNumberInRange(data.thermalC, -10, 150)
+        && (data.wakeLock == null || data.wakeLock is bool)
+        && isNullableString(data.tailscaleIp, 64)
+        && isNullableString(data.tailscaleHostname, 128)
+        && (data.tailnetOnline == null || data.tailnetOnline is bool)
+        && data.lastSource is string && data.lastSource.size() <= 64
+        && data.lastSeen is string && data.lastSeen.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-isolated user namespace
+    match /users/{userId} {
+      // Private operator profile
+      match /private/profile {
+        allow get: if isOwner(userId) && isValidId(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidProfile(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+      }
+
+      // Synced AI governance policy
+      match /settings/governance {
+        allow get: if isOwner(userId) && isValidId(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidGovernance(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidGovernance(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'maxThermalC',
+            'minBatteryPercent',
+            'enforceIdempotency',
+            'requireApprovalForMutating',
+            'allowAutonomousJobEnqueue',
+            'memoryAutoCapture',
+            'maxContextMemories',
+            'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+      }
+
+      // Synced persistent AI memories
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(memoryId)
+          && isValidMemory(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(memoryId)
+          && isValidMemory(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category',
+            'title',
+            'content',
+            'tags',
+            'nodeId',
+            'pinned',
+            'confidence',
+            'source',
+            'expiresAt',
+            'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(memoryId);
+      }
+
+      // Synced fleet node metadata
+      match /nodes/{nodeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(nodeId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(nodeId)
+          && isValidNode(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(nodeId)
+          && isValidNode(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'platform',
+            'arch',
+            'batteryPercent',
+            'thermalC',
+            'wakeLock',
+            'tailscaleIp',
+            'tailscaleHostname',
+            'tailnetOnline',
+            'lastSource',
+            'lastSeen',
+            'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(nodeId);
+      }
+    }
+  }
+}

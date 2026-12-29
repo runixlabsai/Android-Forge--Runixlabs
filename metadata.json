@@ -1,0 +1,8 @@
+{
+  "name": "Android-Forge--Runixlabs",
+  "description": "Imported from GitHub: LordRobertShaw/Runix-Forge",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
